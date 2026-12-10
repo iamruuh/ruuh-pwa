@@ -10,7 +10,7 @@ export const THEME = {
 export const ICON_VERSION = '1';
 
 export const SITES = {
-  'ruuh.app': {
+  'www.ruuh.app': {
     icon: 'ruuh',
     name: '𝗥𝗨𝗨𝗛.𝖺𝗉𝗉',
     shortName: '𝗥𝗨𝗨𝗛',
