@@ -10,6 +10,7 @@ export const THEME = {
 export const ICON_VERSION = '1';
 
 export const SITES = {
+  // The main blog is served at www.ruuh.app (ruuh.app redirects there).
   'www.ruuh.app': {
     icon: 'ruuh',
     name: '𝗥𝗨𝗨𝗛.𝖺𝗉𝗉',
@@ -35,7 +36,8 @@ export const SITES = {
     start: '/p/list.html',
     // Every /p/ page installs as its own app, named after the page title.
     perPage: true,
-    // Titles up to this many characters are also used as the short name.
-    shortNameMax: 12,
+    // Optional: if Blogger shows titles as "Blog name: Page", put the exact
+    // blog name here and the Worker strips the prefix.
+    // blogTitle: '',
   },
 };

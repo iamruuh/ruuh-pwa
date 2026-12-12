@@ -65,13 +65,15 @@ function manifest(site, url) {
 
   const page = url.searchParams.get('page') || '';
   const title = cleanText(url.searchParams.get('title') || '');
+  const short = cleanText(url.searchParams.get('short') || '');
 
   if (site.perPage && PAGE_PATH.test(page)) {
     id = start = scope = page;
     if (title) {
       name = title;
-      if (fitsShort(title, site)) shortName = title;
+      shortName = title;
     }
+    if (short) shortName = short;
   }
 
   const base = `/pwa/icons/${site.icon}/`;
@@ -111,35 +113,52 @@ function manifest(site, url) {
 
 // ---------- tags added to every Blogger page ----------
 
-function addTags(res, site, url) {
+async function addTags(res, site, url) {
   const isPage = Boolean(site.perPage) && PAGE_PATH.test(url.pathname);
-  let rawTitle = '';
+  let title = '';
+  let short = '';
+  let source = res;
+
+  if (isPage) {
+    // Share pages are small, so read them first to find the title and the
+    // optional <meta name="pwa-short-name" content="..."> placed in the page.
+    const html = await res.text();
+    const rawTitle = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    title = pageTitle(rawTitle ? rawTitle[1] : '', site);
+    const tag = html.match(/<meta\b[^>]*\bname=["']pwa-short-name["'][^>]*>/i);
+    const content = tag ? tag[0].match(/\bcontent=["']([^"']*)["']/i) : null;
+    short = content ? cleanText(decodeEntities(content[1])) : '';
+
+    const headers = new Headers(res.headers);
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+    source = new Response(html, { status: res.status, statusText: res.statusText, headers });
+  }
 
   return new HTMLRewriter()
     .on(OLD_TAGS, { element(el) { el.remove(); } })
-    .on('head > title', { text(chunk) { rawTitle += chunk.text; } })
     .on('head', {
       element(el) {
         el.onEndTag((end) => {
-          const title = isPage ? pageTitle(rawTitle, site) : '';
-          end.before(headTags(site, url, title), { html: true });
+          end.before(headTags(site, url, title, short), { html: true });
         });
       },
     })
-    .transform(res);
+    .transform(source);
 }
 
-function headTags(site, url, title) {
+function headTags(site, url, title, short) {
   const base = `/pwa/icons/${site.icon}/`;
   const v = `?v=${ICON_VERSION}`;
 
   let manifestHref = '/pwa/manifest.webmanifest';
   if (title) {
     manifestHref += `?page=${encodeURIComponent(url.pathname)}&title=${encodeURIComponent(title)}`;
+    if (short) manifestHref += `&short=${encodeURIComponent(short)}`;
   }
 
   const appName = title || site.name;
-  const homeName = title && fitsShort(title, site) ? title : site.shortName;
+  const homeName = short || title || site.shortName;
 
   return `
 <link rel="manifest" href="${esc(manifestHref)}">
@@ -171,10 +190,6 @@ function pageTitle(raw, site) {
     t = t.slice(site.blogTitle.length + 2);
   }
   return t;
-}
-
-function fitsShort(text, site) {
-  return [...text].length <= (site.shortNameMax || 12);
 }
 
 function cleanText(text) {
